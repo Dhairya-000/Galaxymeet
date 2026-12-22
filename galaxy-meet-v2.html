@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galaxy Meet — Voice & Video Call</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #131b2e;
+      --card-border: #1e293b;
+      --surface: #0b0f19;
+      --surface-border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-soft: #cbd5e1;
+      --accent: #7c3aed;
+      --accent-title: #a78bfa;
+      --code-color: #34d399;
+      --link-color: #38bdf8;
+      --btn-sec-bg: #334155;
+      --btn-sec-text: #ffffff;
+      --shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+    body.light {
+      --bg: #f1f5f9;
+      --card-bg: #ffffff;
+      --card-border: #cbd5e1;
+      --surface: #f8fafc;
+      --surface-border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-soft: #334155;
+      --accent: #6d28d9;
+      --accent-title: #5b21b6;
+      --code-color: #059669;
+      --link-color: #0284c7;
+      --btn-sec-bg: #e2e8f0;
+      --btn-sec-text: #0f172a;
+      --shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      transition: background 0.2s, color 0.2s;
+    }
+    .card {
+      width: 100%;
+      max-width: 470px;
+      background: var(--card-bg);
+      padding: 20px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--card-border);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .header-spacer { width: 38px; }
+    h2 {
+      margin: 0;
+      font-size: 22px;
+      text-align: center;
+      color: var(--accent-title);
+      letter-spacing: 0.4px;
+      flex: 1;
+    }
+    .theme-btn {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--text-soft);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    .id-box {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .id-code {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--code-color);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.5px;
+    }
+    .id-actions {
+      display: flex;
+      gap: 6px;
+    }
+    button {
+      width: 100%;
+      padding: 11px 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      transition: opacity 0.2s;
+    }
+    button:active { opacity: 0.85; }
+    .btn-primary { background: var(--accent); }
+    .btn-success { background: #10b981; }
+    .btn-secondary { background: var(--btn-sec-bg); color: var(--btn-sec-text); }
+    .btn-danger { background: #ef4444; }
+    .btn-sm { padding: 7px 10px; font-size: 12px; width: auto; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .btn-row > button { flex: 1; }
+    .video-stage {
+      position: relative;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--surface-border);
+      margin-top: 10px;
+      aspect-ratio: 4 / 3;
+    }
+    video#remote-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #020617;
+    }
+    video#local-video {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 108px;
+      height: 144px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.45);
+      background: #0f172a;
+      z-index: 2;
+    }
+    video#local-video.mirror {
+      transform: scaleX(-1);
+    }
+    .incoming-box {
+      background: var(--surface);
+      border: 2px solid #10b981;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .incoming-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+    .incoming-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    .call-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .call-controls > button { flex: 1; min-width: 90px; }
+    .status {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 12px;
+      min-height: 18px;
+    }
+    .peer-label {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--link-color);
+      margin-top: 8px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="header-bar">
+      <div class="header-spacer"></div>
+      <h2>📞 Galaxy Meet</h2>
+      <button class="theme-btn" id="theme-toggle" onclick="toggleTheme()" title="Toggle Light / Dark Mode">☀️</button>
+    </div>
+    <div class="subtitle">Permanent Code • Caller Name • Front/Back Camera Switch</div>
+
+    <!-- Username Input -->
+    <label for="username-input">Username (Full Name)</label>
+    <input type="text" id="username-input" placeholder="Enter your full name" oninput="saveUsername()" />
+
+    <!-- Permanent Room Code + Reroll -->
+    <label>Your Permanent Code</label>
+    <div class="id-box">
+      <div class="id-code" id="my-code">...</div>
+      <div class="id-actions">
+        <button class="btn-secondary btn-sm" type="button" onclick="copyMyCode()">Copy</button>
+        <button class="btn-primary btn-sm" type="button" onclick="rerollCode()">🎲 Reroll</button>
+      </div>
+    </div>
+
+    <!-- Incoming Call Banner -->
+    <div id="incoming-box" class="incoming-box hidden">
+      <div class="incoming-title" id="incoming-caller-name">Incoming Call</div>
+      <div class="incoming-sub" id="incoming-call-type">Voice / Video Call</div>
+      <div class="btn-row" style="margin-bottom:0;">
+        <button class="btn-success" type="button" onclick="acceptIncomingCall()">Accept</button>
+        <button class="btn-danger" type="button" onclick="declineIncomingCall()">Decline</button>
+      </div>
+    </div>
+
+    <!-- Call Someone -->
+    <div id="dial-section">
+      <label for="target-code-input">Call by Code (e.g. gm-4821)</label>
+      <input type="text" id="target-code-input" placeholder="gm-XXXX" />
+      <div class="btn-row">
+        <button class="btn-success" type="button" onclick="startCall('audio')">🎙️ Voice Call</button>
+        <button class="btn-primary" type="button" onclick="startCall('video')">📹 Video Call</button>
+      </div>
+    </div>
+
+    <!-- Active Call View -->
+    <div id="call-section" class="hidden">
+      <div class="peer-label" id="active-peer-label">In Call</div>
+
+      <div class="video-stage" id="video-stage">
+        <video id="remote-video" autoplay playsinline></video>
+        <video id="local-video" class="mirror" autoplay playsinline muted></video>
+      </div>
+
+      <div class="call-controls">
+        <button class="btn-secondary" id="mute-btn" type="button" onclick="toggleMute()">Mute</button>
+        <button class="btn-primary" id="switch-cam-btn" type="button" onclick="switchCamera()">🔄 Change</button>
+        <button class="btn-danger" type="button" onclick="endCall()">Hang Up</button>
+      </div>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const STORAGE_THEME = 'galaxy_meet_theme';
+    const STORAGE_USERNAME = 'galaxy_meet_username';
+    const STORAGE_CODE = 'galaxy_meet_permanent_code';
+
+    const statusEl = document.getElementById('status');
+    const usernameInput = document.getElementById('username-input');
+    const myCodeEl = document.getElementById('my-code');
+    const remoteVideo = document.getElementById('remote-video');
+    const localVideo = document.getElementById('local-video');
+
+    let peer = null;
+    let myPermanentCode = '';
+    let localStream = null;
+    let currentCall = null;
+    let pendingCall = null;
+    let activeCallType = 'video'; // 'audio' | 'video'
+    let currentFacingMode = 'user'; // 'user' (front) | 'environment' (back)
+    let isMuted = false;
+
+    function applyTheme(mode) {
+      const isLight = mode === 'light';
+      document.body.classList.toggle('light', isLight);
+      document.getElementById('theme-toggle').textContent = isLight ? '🌙' : '☀️';
+      localStorage.setItem(STORAGE_THEME, isLight ? 'light' : 'dark');
+    }
+
+    function toggleTheme() {
+      applyTheme(document.body.classList.contains('light') ? 'dark' : 'light');
+    }
+
+    function saveUsername() {
+      localStorage.setItem(STORAGE_USERNAME, usernameInput.value.trim());
+    }
+
+    function getUsername() {
+      return usernameInput.value.trim();
+    }
+
+    function requireUsername() {
+      const name = getUsername();
+      if (!name) {
+        statusEl.textContent = 'Please enter your Full Name in the Username box first.';
+        usernameInput.focus();
+        return null;
+      }
+      return name;
+    }
+
+    function generateCode() {
+      return 'gm-' + Math.floor(1000 + Math.random() * 9000);
+    }
+
+    function copyMyCode() {
+      if (!myPermanentCode) return;
+      navigator.clipboard.writeText(myPermanentCode);
+      statusEl.textContent = 'Code ' + myPermanentCode + ' copied!';
+    }
+
+    function initPeer(code) {
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+        peer = null;
+      }
+
+      myPermanentCode = code;
+      localStorage.setItem(STORAGE_CODE, code);
+      myCodeEl.textContent = code;
+      statusEl.textContent = 'Connecting code ' + code + '...';
+
+      peer = new Peer(code);
+
+      peer.on('open', (id) => {
+        myPermanentCode = id;
+        myCodeEl.textContent = id;
+        statusEl.textContent = 'Online & ready with permanent code ' + id + '.';
+      });
+
+      peer.on('call', (call) => {
+        if (currentCall) {
+          call.close();
+          return;
+        }
+        pendingCall = call;
+        const callerName = (call.metadata && call.metadata.callerName) ? call.metadata.callerName : 'Unknown Caller';
+        const mode = (call.metadata && call.metadata.mode) ? call.metadata.mode : 'video';
+        document.getElementById('incoming-caller-name').textContent = callerName + ' is calling...';
+        document.getElementById('incoming-call-type').textContent = mode === 'audio' ? '🎙️ Incoming Voice Call' : '📹 Incoming Video Call';
+        document.getElementById('incoming-box').classList.remove('hidden');
+        statusEl.textContent = 'Incoming call from ' + callerName + '.';
+      });
+
+      peer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+          statusEl.textContent = 'Code already in use. Click Reroll for a new permanent code.';
+        } else {
+          statusEl.textContent = 'Network notice: ' + err.type;
+        }
+      });
+    }
+
+    function rerollCode() {
+      if (currentCall) {
+        endCall();
+      }
+      const newCode = generateCode();
+      initPeer(newCode);
+      statusEl.textContent = 'Rerolled new permanent code: ' + newCode;
+    }
+
+    async function getLocalMedia(mode, facingMode = 'user') {
+      const constraints = mode === 'audio'
+        ? { audio: true, video: false }
+        : {
+            audio: true,
+            video: { facingMode: { ideal: facingMode } }
+          };
+      return await navigator.mediaDevices.getUserMedia(constraints);
+    }
+
+    function showCallUI(peerDisplayName, mode) {
+      activeCallType = mode;
+      document.getElementById('dial-section').classList.add('hidden');
+      document.getElementById('incoming-box').classList.add('hidden');
+      document.getElementById('call-section').classList.remove('hidden');
+      document.getElementById('active-peer-label').textContent =
+        (mode === 'audio' ? '🎙️ Voice Call with ' : '📹 Video Call with ') + peerDisplayName;
+
+      const stage = document.getElementById('video-stage');
+      const switchBtn = document.getElementById('switch-cam-btn');
+      if (mode === 'audio') {
+        stage.classList.add('hidden');
+        switchBtn.classList.add('hidden');
+      } else {
+        stage.classList.remove('hidden');
+        switchBtn.classList.remove('hidden');
+      }
+    }
+
+    function attachCallHandlers(call, remoteDisplayName) {
+      currentCall = call;
+
+      call.on('stream', (remoteStream) => {
+        remoteVideo.srcObject = remoteStream;
+        statusEl.textContent = 'Connected with ' + remoteDisplayName + '.';
+      });
+
+      call.on('close', () => {
+        cleanupCall('Call ended.');
+      });
+
+      call.on('error', () => {
+        cleanupCall('Call connection error.');
+      });
+    }
+
+    async function startCall(mode) {
+      const myName = requireUsername();
+      if (!myName) return;
+
+      const targetCode = document.getElementById('target-code-input').value.trim();
+      if (!targetCode) {
+        statusEl.textContent = 'Enter a code to call (e.g. gm-4821).';
+        return;
+      }
+      if (targetCode === myPermanentCode) {
+        statusEl.textContent = 'You cannot call your own code.';
+        return;
+      }
+
+      try {
+        currentFacingMode = 'user';
+        localStream = await getLocalMedia(mode, currentFacingMode);
+        localVideo.srcObject = localStream;
+        localVideo.classList.add('mirror');
+
+        showCallUI(targetCode, mode);
+        statusEl.textContent = 'Calling ' + targetCode + ' as ' + myName + '...';
+
+        const call = peer.call(targetCode, localStream, {
+          metadata: { callerName: myName, mode }
+        });
+        attachCallHandlers(call, targetCode);
+      } catch (err) {
+        statusEl.textContent = 'Camera/Mic permission denied or unavailable.';
+        cleanupCall();
+      }
+    }
+
+    async function acceptIncomingCall() {
+      const myName = requireUsername();
+      if (!myName || !pendingCall) return;
+
+      const call = pendingCall;
+      pendingCall = null;
+      const callerName = (call.metadata && call.metadata.callerName) ? call.metadata.callerName : call.peer;
+      const mode = (call.metadata && call.metadata.mode) ? call.metadata.mode : 'video';
+
+      try {
+        currentFacingMode = 'user';
+        localStream = await getLocalMedia(mode, currentFacingMode);
+        localVideo.srcObject = localStream;
+        localVideo.classList.add('mirror');
+
+        showCallUI(callerName, mode);
+        call.answer(localStream);
+        attachCallHandlers(call, callerName);
+        statusEl.textContent = 'Answering ' + callerName + '...';
+      } catch (err) {
+        call.close();
+        cleanupCall('Camera/Mic permission denied.');
+      }
+    }
+
+    function declineIncomingCall() {
+      if (pendingCall) {
+        pendingCall.close();
+        pendingCall = null;
+      }
+      document.getElementById('incoming-box').classList.add('hidden');
+      statusEl.textContent = 'Call declined.';
+    }
+
+    function toggleMute() {
+      if (!localStream) return;
+      isMuted = !isMuted;
+      localStream.getAudioTracks().forEach(t => { t.enabled = !isMuted; });
+      document.getElementById('mute-btn').textContent = isMuted ? 'Unmute' : 'Mute';
+    }
+
+    async function switchCamera() {
+      if (activeCallType !== 'video' || !currentCall || !localStream) return;
+
+      const nextFacing = currentFacingMode === 'user' ? 'environment' : 'user';
+      try {
+        const newVideoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: nextFacing } }
+        }).catch(() => navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: nextFacing } }
+        }));
+
+        const newVideoTrack = newVideoStream.getVideoTracks()[0];
+        if (!newVideoTrack) {
+          statusEl.textContent = 'No alternate camera found.';
+          return;
+        }
+
+        // Replace track sent to remote peer
+        if (currentCall.peerConnection) {
+          const sender = currentCall.peerConnection.getSenders()
+            .find(s => s.track && s.track.kind === 'video');
+          if (sender) {
+            await sender.replaceTrack(newVideoTrack);
+          }
+        }
+
+        // Stop old video track and update local stream/preview
+        const oldVideoTracks = localStream.getVideoTracks();
+        oldVideoTracks.forEach(t => {
+          t.stop();
+          localStream.removeTrack(t);
+        });
+        localStream.addTrack(newVideoTrack);
+        localVideo.srcObject = localStream;
+
+        currentFacingMode = nextFacing;
+        localVideo.classList.toggle('mirror', currentFacingMode === 'user');
+        statusEl.textContent = currentFacingMode === 'environment'
+          ? 'Switched to Back Camera.'
+          : 'Switched to Front Camera.';
+      } catch (err) {
+        statusEl.textContent = 'Could not switch camera on this device.';
+      }
+    }
+
+    function stopAllTracks() {
+      if (localStream) {
+        localStream.getTracks().forEach(t => {
+          try { t.stop(); } catch (e) {}
+        });
+        localStream = null;
+      }
+      localVideo.srcObject = null;
+      remoteVideo.srcObject = null;
+    }
+
+    function cleanupCall(msg) {
+      if (currentCall) {
+        try { currentCall.close(); } catch (e) {}
+        currentCall = null;
+      }
+      stopAllTracks();
+      isMuted = false;
+      document.getElementById('mute-btn').textContent = 'Mute';
+      document.getElementById('call-section').classList.add('hidden');
+      document.getElementById('incoming-box').classList.add('hidden');
+      document.getElementById('dial-section').classList.remove('hidden');
+      if (msg) statusEl.textContent = msg;
+    }
+
+    function endCall() {
+      cleanupCall('Call ended and camera/mic released.');
+    }
+
+    window.addEventListener('load', () => {
+      const savedTheme = localStorage.getItem(STORAGE_THEME) || 'dark';
+      applyTheme(savedTheme);
+
+      const savedName = localStorage.getItem(STORAGE_USERNAME) || '';
+      usernameInput.value = savedName;
+
+      let savedCode = localStorage.getItem(STORAGE_CODE);
+      if (!savedCode) {
+        savedCode = generateCode();
+        localStorage.setItem(STORAGE_CODE, savedCode);
+      }
+      initPeer(savedCode);
+    });
+
+    window.addEventListener('beforeunload', () => {
+      stopAllTracks();
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+      }
+    });
+  </script>
+</body>
+</html>
