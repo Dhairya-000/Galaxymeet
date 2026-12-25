@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galaxy Meet — Voice & Video Call</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #131b2e;
+      --card-border: #1e293b;
+      --surface: #0b0f19;
+      --surface-border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-soft: #cbd5e1;
+      --accent: #7c3aed;
+      --accent-title: #a78bfa;
+      --code-color: #34d399;
+      --link-color: #38bdf8;
+      --btn-sec-bg: #334155;
+      --btn-sec-text: #ffffff;
+      --badge-missed-bg: rgba(239, 68, 68, 0.16);
+      --badge-missed-text: #fca5a5;
+      --badge-out-bg: rgba(56, 189, 248, 0.16);
+      --badge-out-text: #7dd3fc;
+      --badge-in-bg: rgba(16, 185, 129, 0.16);
+      --badge-in-text: #6ee7b7;
+      --shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+    body.light {
+      --bg: #f1f5f9;
+      --card-bg: #ffffff;
+      --card-border: #cbd5e1;
+      --surface: #f8fafc;
+      --surface-border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-soft: #334155;
+      --accent: #6d28d9;
+      --accent-title: #5b21b6;
+      --code-color: #059669;
+      --link-color: #0284c7;
+      --btn-sec-bg: #e2e8f0;
+      --btn-sec-text: #0f172a;
+      --badge-missed-bg: #fee2e2;
+      --badge-missed-text: #b91c1c;
+      --badge-out-bg: #e0f2fe;
+      --badge-out-text: #0369a1;
+      --badge-in-bg: #d1fae5;
+      --badge-in-text: #047857;
+      --shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      transition: background 0.2s, color 0.2s;
+    }
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card-bg);
+      padding: 20px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--card-border);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .header-spacer { width: 38px; }
+    h2 {
+      margin: 0;
+      font-size: 22px;
+      text-align: center;
+      color: var(--accent-title);
+      letter-spacing: 0.4px;
+      flex: 1;
+    }
+    .theme-btn {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 6px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--text-soft);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    .id-box {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .id-code {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--code-color);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.5px;
+    }
+    .id-actions {
+      display: flex;
+      gap: 6px;
+    }
+    button {
+      width: 100%;
+      padding: 11px 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      transition: opacity 0.2s;
+    }
+    button:active { opacity: 0.85; }
+    .btn-primary { background: var(--accent); }
+    .btn-success { background: #10b981; }
+    .btn-secondary { background: var(--btn-sec-bg); color: var(--btn-sec-text); }
+    .btn-danger { background: #ef4444; }
+    .btn-sm { padding: 7px 10px; font-size: 12px; width: auto; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .btn-row > button { flex: 1; }
+    .video-stage {
+      position: relative;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--surface-border);
+      margin-top: 10px;
+      aspect-ratio: 4 / 3;
+    }
+    video#remote-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #020617;
+    }
+    video#local-video {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 108px;
+      height: 144px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.45);
+      background: #0f172a;
+      z-index: 2;
+    }
+    video#local-video.mirror {
+      transform: scaleX(-1);
+    }
+    @keyframes ringPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.015); }
+    }
+    .incoming-box {
+      background: var(--surface);
+      border: 2px solid #10b981;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+      text-align: center;
+      animation: ringPulse 1.1s infinite ease-in-out;
+    }
+    .incoming-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+    .incoming-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    .call-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .call-controls > button { flex: 1; min-width: 90px; }
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .pill-btn {
+      width: auto;
+      padding: 6px 11px;
+      font-size: 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--surface-border);
+    }
+    .pill-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+    .list-item {
+      background: var(--surface);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .item-main {
+      min-width: 0;
+      flex: 1;
+    }
+    .item-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 3px;
+      word-break: break-word;
+    }
+    .item-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--link-color);
+      margin-bottom: 4px;
+    }
+    .item-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .badge-missed { background: var(--badge-missed-bg); color: var(--badge-missed-text); }
+    .badge-outgoing { background: var(--badge-out-bg); color: var(--badge-out-text); }
+    .badge-incoming { background: var(--badge-in-bg); color: var(--badge-in-text); }
+    .item-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .contact-form-box {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .contact-form-box input[type="text"] {
+      margin-bottom: 8px;
+      font-size: 14px;
+      padding: 9px 11px;
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 22px 12px;
+      background: var(--surface);
+      border: 1px dashed var(--surface-border);
+      border-radius: 12px;
+    }
+    .status {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 12px;
+      min-height: 18px;
+    }
+    .peer-label {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--link-color);
+      margin-top: 8px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <div class="header-bar">
+      <div class="header-spacer"></div>
+      <h2>📞 Galaxy Meet</h2>
+      <button class="theme-btn" id="theme-toggle" onclick="toggleTheme()" title="Toggle Light / Dark Mode">☀️</button>
+    </div>
+    <div class="subtitle">Permanent Code • Clean Bell Ring • Saved Contacts &amp; History</div>
+    <div style="text-align:center; margin-bottom:12px;">
+      <button id="notif-btn" class="btn-secondary btn-sm" type="button" onclick="enableCallAlerts()">🔔 Enable Background Ring Alerts</button>
+    </div>
+
+    <!-- Main Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-call" onclick="switchTab('call')">Call</button>
+      <button class="tab-btn" id="tab-saved" onclick="switchTab('saved')">Saved (<span id="saved-count">0</span>)</button>
+      <button class="tab-btn" id="tab-history" onclick="switchTab('history')">History (<span id="history-count">0</span>)</button>
+    </div>
+
+    <!-- Incoming Call Banner (visible on any tab) -->
+    <div id="incoming-box" class="incoming-box hidden">
+      <div class="incoming-title" id="incoming-caller-name">🔔 Incoming Call</div>
+      <div class="incoming-sub" id="incoming-call-type">Voice / Video Call</div>
+      <div class="btn-row" style="margin-bottom:0;">
+        <button class="btn-success" type="button" onclick="acceptIncomingCall()">Accept</button>
+        <button class="btn-danger" type="button" onclick="declineIncomingCall()">Decline</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: CALL -->
+    <div id="view-call">
+      <!-- Username Input -->
+      <label for="username-input">Username (Full Name)</label>
+      <input type="text" id="username-input" placeholder="Enter your full name" oninput="saveUsername()" />
+
+      <!-- Permanent Room Code + Reroll -->
+      <label>Your Permanent Code</label>
+      <div class="id-box">
+        <div class="id-code" id="my-code">...</div>
+        <div class="id-actions">
+          <button class="btn-secondary btn-sm" type="button" onclick="copyMyCode()">Copy</button>
+          <button class="btn-primary btn-sm" type="button" onclick="rerollCode()">🎲 Reroll</button>
+        </div>
+      </div>
+
+      <!-- Call Someone -->
+      <div id="dial-section">
+        <label for="target-code-input">Call by Code (e.g. gm-4821)</label>
+        <input type="text" id="target-code-input" placeholder="gm-XXXX" />
+        <div class="btn-row">
+          <button class="btn-success" type="button" onclick="startCall('audio')">🎙️ Voice Call</button>
+          <button class="btn-primary" type="button" onclick="startCall('video')">📹 Video Call</button>
+        </div>
+      </div>
+
+      <!-- Active Call View -->
+      <div id="call-section" class="hidden">
+        <div class="peer-label" id="active-peer-label">In Call</div>
+
+        <div class="video-stage" id="video-stage">
+          <video id="remote-video" autoplay playsinline></video>
+          <video id="local-video" class="mirror" autoplay playsinline muted></video>
+        </div>
+
+        <div class="call-controls">
+          <button class="btn-secondary" id="mute-btn" type="button" onclick="toggleMute()">Mute</button>
+          <button class="btn-primary" id="switch-cam-btn" type="button" onclick="switchCamera()">🔄 Change</button>
+          <button class="btn-danger" type="button" onclick="endCall()">Hang Up</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: SAVED CONTACTS -->
+    <div id="view-saved" class="hidden">
+      <div class="contact-form-box">
+        <label style="margin-bottom:8px;">Save Contact Code</label>
+        <input type="text" id="contact-name-input" placeholder="Contact name (e.g. Aarav Sharma)" />
+        <input type="text" id="contact-code-input" placeholder="Code (e.g. gm-4821)" />
+        <button class="btn-primary" type="button" onclick="saveContact()">+ Save Contact</button>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <label style="margin:0;">Saved Contacts</label>
+        <button class="btn-danger btn-sm" type="button" onclick="clearSavedContacts()">Clear All</button>
+      </div>
+
+      <div id="saved-list"></div>
+    </div>
+
+    <!-- TAB 3: CALL HISTORY -->
+    <div id="view-history" class="hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <label style="margin:0;">Missed &amp; Outgoing Calls</label>
+        <button class="btn-danger btn-sm" type="button" onclick="clearCallHistory()">Clear All</button>
+      </div>
+
+      <div class="filter-pills">
+        <button class="pill-btn active" data-filter="all" onclick="setHistoryFilter('all')">All</button>
+        <button class="pill-btn" data-filter="missed" onclick="setHistoryFilter('missed')">Missed</button>
+        <button class="pill-btn" data-filter="outgoing" onclick="setHistoryFilter('outgoing')">Outgoing</button>
+        <button class="pill-btn" data-filter="incoming" onclick="setHistoryFilter('incoming')">Answered</button>
+      </div>
+
+      <div id="history-list"></div>
+    </div>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const STORAGE_THEME = 'galaxy_meet_theme';
+    const STORAGE_USERNAME = 'galaxy_meet_username';
+    const STORAGE_CODE = 'galaxy_meet_permanent_code';
+    const STORAGE_HISTORY = 'galaxy_meet_call_history_v1';
+    const STORAGE_CONTACTS = 'galaxy_meet_saved_contacts_v1';
+
+    const statusEl = document.getElementById('status');
+    const usernameInput = document.getElementById('username-input');
+    const myCodeEl = document.getElementById('my-code');
+    const remoteVideo = document.getElementById('remote-video');
+    const localVideo = document.getElementById('local-video');
+
+    let peer = null;
+    let myPermanentCode = '';
+    let localStream = null;
+    let currentCall = null;
+    let pendingCall = null;
+    let pendingMeta = null; // { callerName, callerCode, mode, handled }
+    let activeCallType = 'video'; // 'audio' | 'video'
+    let currentFacingMode = 'user'; // 'user' (front) | 'environment' (back)
+    let videoDevices = [];
+    let currentDeviceId = null;
+    let isMuted = false;
+
+    let callHistory = [];
+    let historyFilter = 'all';
+
+    let savedContacts = [];
+
+    // Ringtone & vibration state
+    let ringAudioCtx = null;
+    let ringInterval = null;
+    let vibrateInterval = null;
+    let isRinging = false;
+    let ringCallerLabel = '';
+    let activeNotif = null;
+    let reconnectTimer = null;
+    let pendingOutgoing = null; // { targetCode, targetLabel, mode, myName, retries }
+
+    function applyTheme(mode) {
+      const isLight = mode === 'light';
+      document.body.classList.toggle('light', isLight);
+      document.getElementById('theme-toggle').textContent = isLight ? '🌙' : '☀️';
+      localStorage.setItem(STORAGE_THEME, isLight ? 'light' : 'dark');
+    }
+
+    function toggleTheme() {
+      applyTheme(document.body.classList.contains('light') ? 'dark' : 'light');
+    }
+
+    function switchTab(tab) {
+      ['call', 'saved', 'history'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+      });
+      if (tab === 'saved') renderSavedContacts();
+      if (tab === 'history') renderCallHistory();
+    }
+
+    // Smooth marimba/bell ringtone (avoids harsh sawtooth "violin/buzz" harmonics)
+    function playRingtoneChime() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!ringAudioCtx) {
+          ringAudioCtx = new AudioContextClass();
+        }
+        if (ringAudioCtx.state === 'suspended') {
+          ringAudioCtx.resume().catch(() => {});
+        }
+
+        const now = ringAudioCtx.currentTime;
+        const notes = [
+          { freq: 587.33, start: 0.0, dur: 0.22 },  // D5
+          { freq: 783.99, start: 0.16, dur: 0.22 }, // G5
+          { freq: 987.77, start: 0.32, dur: 0.35 }  // B5
+        ];
+
+        notes.forEach(n => {
+          const osc = ringAudioCtx.createOscillator();
+          const gain = ringAudioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(n.freq, now + n.start);
+
+          gain.gain.setValueAtTime(0.0001, now + n.start);
+          gain.gain.linearRampToValueAtTime(0.14, now + n.start + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+
+          osc.connect(gain);
+          gain.connect(ringAudioCtx.destination);
+          osc.start(now + n.start);
+          osc.stop(now + n.start + n.dur + 0.03);
+        });
+      } catch (e) {}
+    }
+
+    function triggerVibrationBurst() {
+      if (typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate([450, 200, 450, 200, 600]); } catch (e) {}
+      }
+    }
+
+    function startRinger(callerLabel = 'Incoming Call') {
+      stopRinger();
+      isRinging = true;
+      ringCallerLabel = callerLabel;
+      document.title = '🔔 Calling: ' + callerLabel;
+
+      playRingtoneChime();
+      triggerVibrationBurst();
+      if (document.hidden) {
+        showCallNotification(callerLabel, pendingMeta ? pendingMeta.mode : 'video');
+      }
+
+      ringInterval = setInterval(() => {
+        if (!isRinging) return;
+        playRingtoneChime();
+      }, 1500);
+
+      vibrateInterval = setInterval(() => {
+        if (!isRinging) return;
+        triggerVibrationBurst();
+      }, 1800);
+    }
+
+    function stopRinger() {
+      isRinging = false;
+      ringCallerLabel = '';
+      document.title = 'Galaxy Meet — Voice & Video Call';
+      if (ringInterval) {
+        clearInterval(ringInterval);
+        ringInterval = null;
+      }
+      if (vibrateInterval) {
+        clearInterval(vibrateInterval);
+        vibrateInterval = null;
+      }
+      if (typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(0); } catch (e) {}
+      }
+      if (activeNotif) {
+        try { activeNotif.close(); } catch (e) {}
+        activeNotif = null;
+      }
+    }
+
+    async function enableCallAlerts() {
+      // Unlock audio context on user tap so background ringtone can play
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          if (!ringAudioCtx) ringAudioCtx = new AudioContextClass();
+          if (ringAudioCtx.state === 'suspended') await ringAudioCtx.resume();
+        }
+      } catch (e) {}
+
+      if (!('Notification' in window)) {
+        statusEl.textContent = 'Browser notifications are not supported on this device.';
+        return;
+      }
+
+      const perm = await Notification.requestPermission();
+      const btn = document.getElementById('notif-btn');
+      if (perm === 'granted') {
+        btn.textContent = '✅ Background Alerts On';
+        statusEl.textContent = 'Alerts enabled! Keep this tab open in background to receive ring & vibrate.';
+      } else {
+        btn.textContent = '🔕 Alerts Blocked';
+        statusEl.textContent = 'Please allow Notifications in browser settings for background alerts.';
+      }
+    }
+
+    function showCallNotification(callerLabel, mode) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      try {
+        if (activeNotif) activeNotif.close();
+        activeNotif = new Notification('📞 Incoming ' + (mode === 'audio' ? 'Voice' : 'Video') + ' Call', {
+          body: callerLabel + ' is calling you on Galaxy Meet. Tap to answer.',
+          tag: 'galaxy-meet-incoming-call',
+          requireInteraction: true,
+          renotify: true
+        });
+        activeNotif.onclick = () => {
+          window.focus();
+          if (activeNotif) activeNotif.close();
+        };
+      } catch (e) {}
+    }
+
+    // Re-trigger ringtone & vibration immediately when leaving or returning to browser tab
+    document.addEventListener('visibilitychange', () => {
+      if (isRinging) {
+        playRingtoneChime();
+        triggerVibrationBurst();
+        if (document.hidden && ringCallerLabel) {
+          showCallNotification(ringCallerLabel, pendingMeta ? pendingMeta.mode : 'video');
+        }
+      }
+      // If user returns to tab and PeerJS disconnected in background, auto-reconnect immediately
+      if (!document.hidden && peer && peer.disconnected && !peer.destroyed) {
+        try { peer.reconnect(); } catch (e) {}
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      if (isRinging) {
+        playRingtoneChime();
+        triggerVibrationBurst();
+      }
+    });
+
+    function saveUsername() {
+      localStorage.setItem(STORAGE_USERNAME, usernameInput.value.trim());
+    }
+
+    function getUsername() {
+      return usernameInput.value.trim();
+    }
+
+    function requireUsername() {
+      const name = getUsername();
+      if (!name) {
+        statusEl.textContent = 'Please enter your Full Name in the Username box first.';
+        switchTab('call');
+        usernameInput.focus();
+        return null;
+      }
+      return name;
+    }
+
+    function generateCode() {
+      return 'gm-' + Math.floor(1000 + Math.random() * 9000);
+    }
+
+    function copyMyCode() {
+      if (!myPermanentCode) return;
+      navigator.clipboard.writeText(myPermanentCode);
+      statusEl.textContent = 'Code ' + myPermanentCode + ' copied!';
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function findSavedContactByCode(code) {
+      if (!code) return null;
+      return savedContacts.find(c => c.code.toLowerCase() === code.toLowerCase()) || null;
+    }
+
+    function getDisplayNameForCode(code, fallbackName) {
+      const saved = findSavedContactByCode(code);
+      if (saved && saved.name) return saved.name;
+      return fallbackName || code || 'Unknown';
+    }
+
+    // Saved Contacts
+    function loadSavedContacts() {
+      try {
+        savedContacts = JSON.parse(localStorage.getItem(STORAGE_CONTACTS) || '[]') || [];
+      } catch {
+        savedContacts = [];
+      }
+      updateSavedCount();
+      renderSavedContacts();
+    }
+
+    function saveSavedContacts() {
+      localStorage.setItem(STORAGE_CONTACTS, JSON.stringify(savedContacts));
+      updateSavedCount();
+      renderSavedContacts();
+      renderCallHistory();
+    }
+
+    function updateSavedCount() {
+      document.getElementById('saved-count').textContent = savedContacts.length;
+    }
+
+    function saveContact() {
+      const nameEl = document.getElementById('contact-name-input');
+      const codeEl = document.getElementById('contact-code-input');
+      const name = nameEl.value.trim();
+      const code = codeEl.value.trim();
+
+      if (!name || !code) {
+        statusEl.textContent = 'Enter both a Contact Name and Code.';
+        return;
+      }
+
+      const existingIdx = savedContacts.findIndex(c => c.code.toLowerCase() === code.toLowerCase());
+      if (existingIdx >= 0) {
+        savedContacts[existingIdx].name = name;
+        savedContacts[existingIdx].code = code;
+      } else {
+        savedContacts.unshift({
+          id: 'cnt-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          name,
+          code
+        });
+      }
+
+      nameEl.value = '';
+      codeEl.value = '';
+      saveSavedContacts();
+      statusEl.textContent = 'Saved "' + name + '" (' + code + ').';
+    }
+
+    function quickSaveFromHistory(code, suggestedName) {
+      if (!code) return;
+      const existing = findSavedContactByCode(code);
+      const name = (existing ? existing.name : '') || (suggestedName && suggestedName !== code ? suggestedName : code);
+      document.getElementById('contact-name-input').value = name;
+      document.getElementById('contact-code-input').value = code;
+      switchTab('saved');
+      statusEl.textContent = 'Ready to save contact for ' + code + '.';
+    }
+
+    function deleteSavedContact(id) {
+      savedContacts = savedContacts.filter(c => c.id !== id);
+      saveSavedContacts();
+      statusEl.textContent = 'Contact removed.';
+    }
+
+    function clearSavedContacts() {
+      savedContacts = [];
+      saveSavedContacts();
+      statusEl.textContent = 'All saved contacts cleared.';
+    }
+
+    function callContact(code, mode) {
+      if (!code) return;
+      document.getElementById('target-code-input').value = code;
+      switchTab('call');
+      startCall(mode || 'video');
+    }
+
+    function renderSavedContacts() {
+      const listEl = document.getElementById('saved-list');
+      if (!savedContacts.length) {
+        listEl.innerHTML = '<div class="empty-state">No saved contacts yet.<br>Add a name and code above to save quick contacts.</div>';
+        return;
+      }
+
+      listEl.innerHTML = savedContacts.map(cnt => `
+        <div class="list-item">
+          <div class="item-main">
+            <div class="item-title">${escapeHtml(cnt.name)}</div>
+            <div class="item-code">${escapeHtml(cnt.code)}</div>
+            <div class="item-meta">Saved Contact</div>
+          </div>
+          <div class="item-actions">
+            <button class="btn-success btn-sm" type="button" onclick="callContact('${escapeHtml(cnt.code)}', 'audio')" title="Voice Call">🎙️</button>
+            <button class="btn-primary btn-sm" type="button" onclick="callContact('${escapeHtml(cnt.code)}', 'video')" title="Video Call">📹</button>
+            <button class="btn-danger btn-sm" type="button" onclick="deleteSavedContact('${escapeHtml(cnt.id)}')" title="Delete">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Call History
+    function loadCallHistory() {
+      try {
+        callHistory = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]') || [];
+      } catch {
+        callHistory = [];
+      }
+      updateHistoryCount();
+      renderCallHistory();
+    }
+
+    function saveCallHistory() {
+      localStorage.setItem(STORAGE_HISTORY, JSON.stringify(callHistory));
+      updateHistoryCount();
+      renderCallHistory();
+    }
+
+    function updateHistoryCount() {
+      document.getElementById('history-count').textContent = callHistory.length;
+    }
+
+    function addCallLog(entry) {
+      callHistory.unshift({
+        id: 'log-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        name: entry.name || entry.code || 'Unknown',
+        code: entry.code || '',
+        direction: entry.direction,
+        mode: entry.mode || 'video',
+        timestamp: Date.now()
+      });
+      if (callHistory.length > 100) {
+        callHistory = callHistory.slice(0, 100);
+      }
+      saveCallHistory();
+    }
+
+    function setHistoryFilter(filter) {
+      historyFilter = filter;
+      document.querySelectorAll('.filter-pills .pill-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filter);
+      });
+      renderCallHistory();
+    }
+
+    function clearCallHistory() {
+      callHistory = [];
+      saveCallHistory();
+      statusEl.textContent = 'Call history cleared.';
+    }
+
+    function formatTime(ts) {
+      const d = new Date(ts);
+      return d.toLocaleDateString([], { day: '2-digit', month: 'short' }) + ' • ' +
+             d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderCallHistory() {
+      const listEl = document.getElementById('history-list');
+      const filtered = callHistory.filter(item => historyFilter === 'all' || item.direction === historyFilter);
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="empty-state">No calls in this tab yet.<br>Missed and outgoing calls will appear here with their code.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const displayName = getDisplayNameForCode(item.code, item.name);
+        const badgeClass = item.direction === 'missed'
+          ? 'badge-missed'
+          : (item.direction === 'outgoing' ? 'badge-outgoing' : 'badge-incoming');
+        const badgeText = item.direction === 'missed'
+          ? 'Missed'
+          : (item.direction === 'outgoing' ? 'Outgoing' : 'Answered');
+        const modeIcon = item.mode === 'audio' ? '🎙️ Voice' : '📹 Video';
+
+        return `
+          <div class="list-item">
+            <div class="item-main">
+              <div class="item-title">${escapeHtml(displayName)}</div>
+              <div class="item-code">${escapeHtml(item.code)}</div>
+              <div class="item-meta">
+                <span class="badge ${badgeClass}">${badgeText}</span>
+                <span>${modeIcon}</span>
+                <span>${formatTime(item.timestamp)}</span>
+              </div>
+            </div>
+            <div class="item-actions">
+              <button class="btn-success btn-sm" type="button" onclick="callContact('${escapeHtml(item.code)}', 'audio')" title="Voice Call">🎙️</button>
+              <button class="btn-primary btn-sm" type="button" onclick="callContact('${escapeHtml(item.code)}', 'video')" title="Video Call">📹</button>
+              <button class="btn-secondary btn-sm" type="button" onclick="quickSaveFromHistory(${JSON.stringify(item.code)}, ${JSON.stringify(displayName)})" title="Save Contact">+ Save</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // PeerJS & Calling
+    function initPeer(code) {
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+        peer = null;
+      }
+
+      myPermanentCode = code;
+      localStorage.setItem(STORAGE_CODE, code);
+      myCodeEl.textContent = code;
+      statusEl.textContent = 'Connecting code ' + code + '...';
+
+      peer = new Peer(code);
+
+      peer.on('open', (id) => {
+        myPermanentCode = id;
+        myCodeEl.textContent = id;
+        statusEl.textContent = 'Online & ready with permanent code ' + id + '.';
+      });
+
+      peer.on('call', (call) => {
+        const rawCallerName = (call.metadata && call.metadata.callerName) ? call.metadata.callerName : 'Unknown Caller';
+        const callerCode = call.peer || '';
+        const callerDisplayName = getDisplayNameForCode(callerCode, rawCallerName);
+        const mode = (call.metadata && call.metadata.mode) ? call.metadata.mode : 'video';
+
+        if (currentCall) {
+          addCallLog({ name: callerDisplayName, code: callerCode, direction: 'missed', mode });
+          call.close();
+          return;
+        }
+
+        pendingCall = call;
+        pendingMeta = { callerName: callerDisplayName, callerCode, mode, handled: false };
+
+        document.getElementById('incoming-caller-name').textContent = '🔔 ' + callerDisplayName + ' is calling...';
+        document.getElementById('incoming-call-type').textContent =
+          (mode === 'audio' ? '🎙️ Incoming Voice Call' : '📹 Incoming Video Call') + ' • ' + callerCode;
+        document.getElementById('incoming-box').classList.remove('hidden');
+        startRinger(callerDisplayName + ' (' + callerCode + ')');
+        statusEl.textContent = 'Ringing: Incoming call from ' + callerDisplayName + ' (' + callerCode + ').';
+
+        call.on('close', () => {
+          if (pendingMeta && pendingMeta.callerCode === callerCode && !pendingMeta.handled) {
+            pendingMeta.handled = true;
+            stopRinger();
+            addCallLog({ name: callerDisplayName, code: callerCode, direction: 'missed', mode });
+            document.getElementById('incoming-box').classList.add('hidden');
+            pendingCall = null;
+            pendingMeta = null;
+            statusEl.textContent = 'Missed call from ' + callerDisplayName + ' (' + callerCode + ').';
+          }
+        });
+      });
+
+      peer.on('disconnected', () => {
+        if (peer && !peer.destroyed) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(() => {
+            try { peer.reconnect(); } catch (e) {}
+          }, 1500);
+        }
+      });
+
+      peer.on('error', (err) => {
+        if (err.type === 'peer-unavailable') {
+          if (pendingOutgoing && pendingOutgoing.retries < 2) {
+            pendingOutgoing.retries += 1;
+            statusEl.textContent = 'User is away from browser — retrying (' + pendingOutgoing.retries + '/2)...';
+            setTimeout(() => {
+              if (!pendingOutgoing || !localStream) return;
+              const retryCall = peer.call(pendingOutgoing.targetCode, localStream, {
+                metadata: { callerName: pendingOutgoing.myName, mode: pendingOutgoing.mode }
+              });
+              attachCallHandlers(retryCall, pendingOutgoing.targetLabel);
+            }, 2500);
+          } else {
+            const label = pendingOutgoing ? pendingOutgoing.targetLabel : 'That user';
+            pendingOutgoing = null;
+            cleanupCall(label + ' is currently offline (left the browser). Call saved in History.');
+          }
+        } else if (err.type === 'unavailable-id') {
+          statusEl.textContent = 'Code already in use. Click Reroll for a new permanent code.';
+        } else {
+          statusEl.textContent = 'Network notice: ' + err.type;
+        }
+      });
+    }
+
+    function rerollCode() {
+      if (currentCall) {
+        endCall();
+      }
+      stopRinger();
+      const newCode = generateCode();
+      initPeer(newCode);
+      statusEl.textContent = 'Rerolled new permanent code: ' + newCode;
+    }
+
+    async function refreshVideoDevices() {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoDevices = devices.filter(d => d.kind === 'videoinput');
+      } catch (e) {
+        videoDevices = [];
+      }
+    }
+
+    async function getLocalMedia(mode, facingMode = 'user', deviceId = null) {
+      if (mode === 'audio') {
+        return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      }
+
+      const videoConstraint = deviceId
+        ? { deviceId: { exact: deviceId } }
+        : { facingMode: { ideal: facingMode } };
+
+      // Request clean audio (echoCancellation + noiseSuppression) so remote speaker doesn't feed back
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        },
+        video: videoConstraint
+      });
+
+      await refreshVideoDevices();
+      const activeTrack = stream.getVideoTracks()[0];
+      if (activeTrack && activeTrack.getSettings && activeTrack.getSettings().deviceId) {
+        currentDeviceId = activeTrack.getSettings().deviceId;
+      }
+      return stream;
+    }
+
+    function showCallUI(peerDisplayName, mode) {
+      activeCallType = mode;
+      switchTab('call');
+      document.getElementById('dial-section').classList.add('hidden');
+      document.getElementById('incoming-box').classList.add('hidden');
+      document.getElementById('call-section').classList.remove('hidden');
+      document.getElementById('active-peer-label').textContent =
+        (mode === 'audio' ? '🎙️ Voice Call with ' : '📹 Video Call with ') + peerDisplayName;
+
+      const stage = document.getElementById('video-stage');
+      const switchBtn = document.getElementById('switch-cam-btn');
+      if (mode === 'audio') {
+        stage.classList.add('hidden');
+        switchBtn.classList.add('hidden');
+      } else {
+        stage.classList.remove('hidden');
+        switchBtn.classList.remove('hidden');
+      }
+    }
+
+    function attachCallHandlers(call, remoteDisplayName) {
+      currentCall = call;
+
+      call.on('stream', (remoteStream) => {
+        pendingOutgoing = null;
+        remoteVideo.srcObject = remoteStream;
+        remoteVideo.muted = false;
+        remoteVideo.play().catch(() => {});
+        statusEl.textContent = 'Connected with ' + remoteDisplayName + '.';
+      });
+
+      call.on('close', () => {
+        cleanupCall('Call ended.');
+      });
+
+      call.on('error', () => {
+        cleanupCall('Call connection error.');
+      });
+    }
+
+    async function startCall(mode) {
+      const myName = requireUsername();
+      if (!myName) return;
+
+      const targetCode = document.getElementById('target-code-input').value.trim();
+      if (!targetCode) {
+        statusEl.textContent = 'Enter a code to call (e.g. gm-4821).';
+        return;
+      }
+      if (targetCode === myPermanentCode) {
+        statusEl.textContent = 'You cannot call your own code.';
+        return;
+      }
+
+      const targetLabel = getDisplayNameForCode(targetCode, targetCode);
+
+      try {
+        currentFacingMode = 'user';
+        currentDeviceId = null;
+        localStream = await getLocalMedia(mode, currentFacingMode, null);
+        localVideo.srcObject = localStream;
+        localVideo.classList.add('mirror');
+
+        addCallLog({ name: targetLabel, code: targetCode, direction: 'outgoing', mode });
+
+        showCallUI(targetLabel, mode);
+        statusEl.textContent = 'Calling ' + targetLabel + ' (' + targetCode + ') as ' + myName + '...';
+
+        pendingOutgoing = { targetCode, targetLabel, mode, myName, retries: 0 };
+        const call = peer.call(targetCode, localStream, {
+          metadata: { callerName: myName, mode }
+        });
+        attachCallHandlers(call, targetLabel);
+      } catch (err) {
+        statusEl.textContent = 'Camera/Mic permission denied or unavailable.';
+        cleanupCall();
+      }
+    }
+
+    async function acceptIncomingCall() {
+      stopRinger();
+      const myName = requireUsername();
+      if (!myName || !pendingCall) return;
+
+      const call = pendingCall;
+      const meta = pendingMeta || {
+        callerName: (call.metadata && call.metadata.callerName) ? call.metadata.callerName : 'Unknown Caller',
+        callerCode: call.peer || '',
+        mode: (call.metadata && call.metadata.mode) ? call.metadata.mode : 'video'
+      };
+      meta.handled = true;
+      pendingMeta = null;
+      pendingCall = null;
+
+      try {
+        currentFacingMode = 'user';
+        currentDeviceId = null;
+        localStream = await getLocalMedia(meta.mode, currentFacingMode, null);
+        localVideo.srcObject = localStream;
+        localVideo.classList.add('mirror');
+
+        addCallLog({ name: meta.callerName, code: meta.callerCode, direction: 'incoming', mode: meta.mode });
+
+        showCallUI(meta.callerName, meta.mode);
+        call.answer(localStream);
+        attachCallHandlers(call, meta.callerName);
+        statusEl.textContent = 'Answering ' + meta.callerName + '...';
+      } catch (err) {
+        addCallLog({ name: meta.callerName, code: meta.callerCode, direction: 'missed', mode: meta.mode });
+        call.close();
+        cleanupCall('Camera/Mic permission denied.');
+      }
+    }
+
+    function declineIncomingCall() {
+      stopRinger();
+      if (pendingMeta && !pendingMeta.handled) {
+        pendingMeta.handled = true;
+        addCallLog({
+          name: pendingMeta.callerName,
+          code: pendingMeta.callerCode,
+          direction: 'missed',
+          mode: pendingMeta.mode
+        });
+      }
+      if (pendingCall) {
+        pendingCall.close();
+        pendingCall = null;
+      }
+      pendingMeta = null;
+      document.getElementById('incoming-box').classList.add('hidden');
+      statusEl.textContent = 'Call declined (saved to Missed Calls).';
+    }
+
+    function toggleMute() {
+      if (!localStream) return;
+      isMuted = !isMuted;
+      localStream.getAudioTracks().forEach(t => { t.enabled = !isMuted; });
+      document.getElementById('mute-btn').textContent = isMuted ? 'Unmute' : 'Mute';
+    }
+
+    async function switchCamera() {
+      if (activeCallType !== 'video' || !currentCall || !localStream) return;
+
+      const nextFacing = currentFacingMode === 'user' ? 'environment' : 'user';
+      const oldVideoTracks = localStream.getVideoTracks();
+      const oldTrack = oldVideoTracks[0];
+      const oldSettings = (oldTrack && oldTrack.getSettings) ? oldTrack.getSettings() : {};
+      const oldDeviceId = oldSettings.deviceId || currentDeviceId;
+
+      statusEl.textContent = 'Switching camera...';
+
+      // IMPORTANT on Android/Samsung/mobile browsers:
+      // Stop & release the active camera track BEFORE opening the other camera,
+      // because many phones lock the camera hardware to one stream at a time.
+      oldVideoTracks.forEach(t => {
+        try { t.stop(); } catch (e) {}
+        localStream.removeTrack(t);
+      });
+
+      await refreshVideoDevices();
+
+      let nextVideoStream = null;
+      let chosenDeviceId = null;
+
+      // Strategy 1: Try explicit facingMode ('environment' or 'user')
+      try {
+        nextVideoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: nextFacing } },
+          audio: false
+        });
+      } catch (e1) {
+        try {
+          nextVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: nextFacing } },
+            audio: false
+          });
+        } catch (e2) {}
+      }
+
+      // Check if ideal facingMode actually gave us a different camera; if same camera, try deviceId
+      if (nextVideoStream) {
+        const candidateTrack = nextVideoStream.getVideoTracks()[0];
+        const candidateId = candidateTrack && candidateTrack.getSettings ? candidateTrack.getSettings().deviceId : null;
+        if (oldDeviceId && candidateId && candidateId === oldDeviceId && videoDevices.length > 1) {
+          candidateTrack.stop();
+          nextVideoStream = null;
+        }
+      }
+
+      // Strategy 2: Cycle through enumerated videoInput devices (pick back/front by label or next deviceId)
+      if (!nextVideoStream && videoDevices.length > 1) {
+        const targetKeyword = nextFacing === 'environment' ? /back|rear|environment/i : /front|user|selfie/i;
+        let targetDev = videoDevices.find(d => d.deviceId !== oldDeviceId && targetKeyword.test(d.label || ''));
+        if (!targetDev) {
+          const idx = videoDevices.findIndex(d => d.deviceId === oldDeviceId);
+          targetDev = videoDevices[(idx + 1) % videoDevices.length];
+        }
+        if (targetDev && targetDev.deviceId) {
+          chosenDeviceId = targetDev.deviceId;
+          try {
+            nextVideoStream = await navigator.mediaDevices.getUserMedia({
+              video: { deviceId: { exact: chosenDeviceId } },
+              audio: false
+            });
+          } catch (e3) {}
+        }
+      }
+
+      // Fallback: Restore previous camera if switching failed so video doesn't stay blank
+      if (!nextVideoStream) {
+        try {
+          nextVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: oldDeviceId ? { deviceId: { exact: oldDeviceId } } : true,
+            audio: false
+          });
+        } catch (e4) {}
+
+        if (nextVideoStream) {
+          const restoredTrack = nextVideoStream.getVideoTracks()[0];
+          if (restoredTrack) {
+            localStream.addTrack(restoredTrack);
+            localVideo.srcObject = localStream;
+            localVideo.play().catch(() => {});
+            if (currentCall.peerConnection) {
+              const sender = currentCall.peerConnection.getSenders()
+                .find(s => !s.track || s.track.kind === 'video');
+              if (sender) await sender.replaceTrack(restoredTrack);
+            }
+          }
+        }
+        statusEl.textContent = 'Could not switch camera (check camera permissions or if device has only 1 camera).';
+        return;
+      }
+
+      const newVideoTrack = nextVideoStream.getVideoTracks()[0];
+      if (!newVideoTrack) {
+        statusEl.textContent = 'No video track received from camera.';
+        return;
+      }
+
+      try {
+        if (currentCall.peerConnection) {
+          const sender = currentCall.peerConnection.getSenders()
+            .find(s => !s.track || s.track.kind === 'video');
+          if (sender) {
+            await sender.replaceTrack(newVideoTrack);
+          }
+        }
+
+        localStream.addTrack(newVideoTrack);
+        localVideo.srcObject = localStream;
+        localVideo.play().catch(() => {});
+
+        const newSettings = newVideoTrack.getSettings ? newVideoTrack.getSettings() : {};
+        currentDeviceId = newSettings.deviceId || chosenDeviceId || currentDeviceId;
+
+        if (newSettings.facingMode === 'environment' || newSettings.facingMode === 'user') {
+          currentFacingMode = newSettings.facingMode;
+        } else {
+          currentFacingMode = nextFacing;
+        }
+
+        const labelLower = (newVideoTrack.label || '').toLowerCase();
+        const isBackCamera = currentFacingMode === 'environment' || labelLower.includes('back') || labelLower.includes('rear') || labelLower.includes('environment');
+        localVideo.classList.toggle('mirror', !isBackCamera);
+
+        statusEl.textContent = isBackCamera ? 'Switched to Back Camera.' : 'Switched to Front Camera.';
+      } catch (err) {
+        statusEl.textContent = 'Failed to apply switched camera track.';
+      }
+    }
+
+    function stopAllTracks() {
+      if (localStream) {
+        localStream.getTracks().forEach(t => {
+          try { t.stop(); } catch (e) {}
+        });
+        localStream = null;
+      }
+      localVideo.srcObject = null;
+      remoteVideo.srcObject = null;
+    }
+
+    function cleanupCall(msg) {
+      stopRinger();
+      pendingOutgoing = null;
+      if (currentCall) {
+        try { currentCall.close(); } catch (e) {}
+        currentCall = null;
+      }
+      stopAllTracks();
+      isMuted = false;
+      currentDeviceId = null;
+      document.getElementById('mute-btn').textContent = 'Mute';
+      document.getElementById('call-section').classList.add('hidden');
+      document.getElementById('incoming-box').classList.add('hidden');
+      document.getElementById('dial-section').classList.remove('hidden');
+      if (msg) statusEl.textContent = msg;
+    }
+
+    function endCall() {
+      cleanupCall('Call ended and camera/mic released.');
+    }
+
+    window.addEventListener('load', () => {
+      const savedTheme = localStorage.getItem(STORAGE_THEME) || 'dark';
+      applyTheme(savedTheme);
+
+      const savedName = localStorage.getItem(STORAGE_USERNAME) || '';
+      usernameInput.value = savedName;
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const nb = document.getElementById('notif-btn');
+        if (nb) nb.textContent = '✅ Background Alerts On';
+      }
+
+      loadSavedContacts();
+      loadCallHistory();
+
+      let savedCode = localStorage.getItem(STORAGE_CODE);
+      if (!savedCode) {
+        savedCode = generateCode();
+        localStorage.setItem(STORAGE_CODE, savedCode);
+      }
+      initPeer(savedCode);
+    });
+
+    window.addEventListener('beforeunload', () => {
+      stopRinger();
+      stopAllTracks();
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+      }
+    });
+  </script>
+</body>
+</html>
